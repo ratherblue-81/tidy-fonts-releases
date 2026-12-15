@@ -1,0 +1,50 @@
+# 공개 저장소 tidy-fonts-releases에 넣는 서명 작업(12-15 Ed "업데이트 서명 키가 내 맥미니에 있는건 위험한거 같음").
+# 서명 비밀 열쇠는 이 저장소의 Actions secret TIDY_UPDATE_KEY_PEM에만 있다(맥미니·노트북에는 두지 않음).
+#
+# 순서: 1) 맥미니·노트북이 만든 파일(맥 zip·dmg, 윈도우 설치 exe)을 v<버전> '초안' 릴리스에 올린다.
+#       2) Actions → sign → Run workflow(버전·바뀐 점). 이 작업이 파일 해시로 latest.json을 만들고 서명해 올린 뒤 릴리스를 공개·최신으로 바꾼다.
+# 앱은 releases/latest/download/latest.json을 보고, 서명이 앱 안 공개 열쇠와 맞을 때만 설치한다.
+name: sign
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "버전(예: 0.1.1)", required: true }
+      notes_ko: { description: "바뀐 점(한국어)", required: false, default: "" }
+      notes_en: { description: "What's new (English)", required: false, default: "" }
+permissions:
+  contents: write
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    environment: release   # 저장소 설정에서 'release' 환경에 승인자(Ed)를 걸면, 누를 때마다 Ed 승인 뒤에만 서명한다
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 초안 릴리스 파일 받기
+        env: { GH_TOKEN: "${{ github.token }}", V: "${{ inputs.version }}" }
+        run: |
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "버전 꼴이 틀림"; exit 1; }
+          mkdir in && gh release download "v$V" -D in -R "$GITHUB_REPOSITORY" --skip-existing
+          ls -la in
+      - name: 서명
+        env:
+          KEY: "${{ secrets.TIDY_UPDATE_KEY_PEM }}"
+          V: "${{ inputs.version }}"
+          NKO: "${{ inputs.notes_ko }}"
+          NEN: "${{ inputs.notes_en }}"
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.pem"
+          args=()
+          mac=$(ls in/TidyFonts-$V-mac.zip 2>/dev/null || true); [ -n "$mac" ] && args+=(--mac "$mac")
+          win=$(ls in/TidyFonts-setup-$V.exe 2>/dev/null || true); [ -n "$win" ] && args+=(--win "$win")
+          TIDY_UPDATE_KEY="$RUNNER_TEMP/key.pem" node release.mjs make "$V" out "${args[@]}" \
+            --notes-ko "$NKO" --notes-en "$NEN" --base "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V"
+          TIDY_UPDATE_KEY="$RUNNER_TEMP/key.pem" node release.mjs verify out
+          rm -f "$RUNNER_TEMP/key.pem"
+      - name: 올리고 공개
+        env: { GH_TOKEN: "${{ github.token }}", V: "${{ inputs.version }}" }
+        run: |
+          gh release upload "v$V" out/latest.json out/latest.json.sig --clobber -R "$GITHUB_REPOSITORY"
+          gh release edit "v$V" --draft=false --latest -R "$GITHUB_REPOSITORY"
