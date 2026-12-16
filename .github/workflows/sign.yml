@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: release   # 저장소 설정에서 'release' 환경에 승인자(Ed)를 걸면, 누를 때마다 Ed 승인 뒤에만 서명한다
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - name: 초안 릴리스 파일 받기
         env: { GH_TOKEN: "${{ github.token }}", V: "${{ inputs.version }}" }
