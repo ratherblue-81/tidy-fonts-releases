@@ -11,6 +11,10 @@ on:
       version: { description: "버전(예: 0.1.1)", required: true }
       notes_ko: { description: "바뀐 점(한국어)", required: false, default: "" }
       notes_en: { description: "What's new (English)", required: false, default: "" }
+      notes_mac_ko: { description: "맥 바뀐 점(한국어, 비우면 공통)", required: false, default: "" }
+      notes_mac_en: { description: "Mac what's new (English)", required: false, default: "" }
+      notes_win_ko: { description: "윈도우 바뀐 점(한국어, 비우면 공통)", required: false, default: "" }
+      notes_win_en: { description: "Windows what's new (English)", required: false, default: "" }
 permissions:
   contents: write
 jobs:
@@ -33,6 +37,10 @@ jobs:
           V: "${{ inputs.version }}"
           NKO: "${{ inputs.notes_ko }}"
           NEN: "${{ inputs.notes_en }}"
+          NMK: "${{ inputs.notes_mac_ko }}"
+          NME: "${{ inputs.notes_mac_en }}"
+          NWK: "${{ inputs.notes_win_ko }}"
+          NWE: "${{ inputs.notes_win_en }}"
         run: |
           umask 077
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/key.pem"
@@ -40,7 +48,7 @@ jobs:
           mac=$(ls in/TidyFonts-$V-mac.zip 2>/dev/null || true); [ -n "$mac" ] && args+=(--mac "$mac")
           win=$(ls in/TidyFonts-setup-$V.exe 2>/dev/null || true); [ -n "$win" ] && args+=(--win "$win")
           TIDY_UPDATE_KEY="$RUNNER_TEMP/key.pem" node release.mjs make "$V" out "${args[@]}" \
-            --notes-ko "$NKO" --notes-en "$NEN" --base "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V"
+            --notes-ko "$NKO" --notes-en "$NEN" --notes-mac-ko "$NMK" --notes-mac-en "$NME" --notes-win-ko "$NWK" --notes-win-en "$NWE" --base "https://github.com/$GITHUB_REPOSITORY/releases/download/v$V"
           TIDY_UPDATE_KEY="$RUNNER_TEMP/key.pem" node release.mjs verify out
           rm -f "$RUNNER_TEMP/key.pem"
       - name: 올리고 공개
